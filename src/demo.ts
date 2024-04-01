@@ -13,7 +13,7 @@ interface ProviderConnectInfo {
 
 const imKeyProvider = new ImKeyProvider({
   // rpcUrl: 'https://kovan.infura.io/v3/2012498d93094f5f939f580516a92236',
-  rpcUrl: 'https://eth-goerli.alchemyapi.io/v2/ZnE2yvX8X2kxvjF040aj5cWcimA3QxwA',
+  rpcUrl: 'https://eth-sepolia.g.alchemy.com/v2/4lYu4Dwb44s5fAgPJwG_CvU_-MAlrgTL',
   chainId: 5,
   symbol: 'ETH',
   // headers: {
