@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "types": ["vite/client", "node"],
+    "paths": { "@imkey/web3-provider": ["../dist/index.d.ts"] },
+    "noEmit": true
+  },
+  "include": ["src", "tests", "*.ts"]
+}
