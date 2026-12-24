@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer'
 import { constants } from './constants'
 export class ETHApdu {
   selectApplet(): Buffer {

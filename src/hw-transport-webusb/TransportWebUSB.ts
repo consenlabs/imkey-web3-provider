@@ -1,16 +1,11 @@
-import Transport, { TransportStatusError } from "../hw-transport/Transport";
+import { Buffer } from 'buffer'
+import Transport, { TransportStatusError } from '../hw-transport/Transport'
 import { Observer, DescriptorEvent, Subscription } from '../hw-transport/Transport'
 import hidFraming from './hid-framing'
 import { identifyUSBProductId } from './imKeyDevice'
 import { DeviceModel } from './imKeyDevice'
 
-import {
-  TransportOpenUserCancelled,
-  TransportInterfaceNotAvailable,
-  TransportWebUSBGestureRequired,
-  DisconnectedDeviceDuringOperation,
-  DisconnectedDevice,
-} from '../errors'
+import { DisconnectedDevice } from '../errors'
 import {
   getImKeyDevices,
   getFirstImKeyDevice,
@@ -68,16 +63,7 @@ export default class TransportWebUSB extends Transport {
           observer.complete()
         }
       },
-      error => {
-        if (window.DOMException && error instanceof window.DOMException && error.code === 18) {
-          // observer.error(new TransportWebUSBGestureRequired(error.message))
-          observer.error(new TransportStatusError(0xf003))
-
-        } else {
-          // observer.error(new TransportOpenUserCancelled(error.message))
-          observer.error(new TransportStatusError(0xf003))
-        }
-      },
+      () => observer.error(new TransportStatusError(0xf003)),
     )
 
     function unsubscribe() {
@@ -104,55 +90,56 @@ export default class TransportWebUSB extends Transport {
     return TransportWebUSB.open(devices[0])
   }
 
-  /**{
-    "name": "TransportInterfaceNotAvailable",
-    "message": "Unable to claim interface.",
-    "stack": "Error\n    at new CustomError (http://localhost:8080/main.imkey-web3-provider.js:114168:18)\n    at _callee5$ (http://localhost:8080/main.imkey-web3-provider.js:115923:23)\n    at tryCatch (http://localhost:8080/main.imkey-web3-provider.js:441:40)\n    at Generator.invoke [as _invoke] (http://localhost:8080/main.imkey-web3-provider.js:670:22)\n    at Generator.prototype.<computed> [as next] (http://localhost:8080/main.imkey-web3-provider.js:493:21)\n    at asyncGeneratorStep (http://localhost:8080/main.imkey-web3-provider.js:68:24)\n    at _next (http://localhost:8080/main.imkey-web3-provider.js:90:9)"
-}
-   * Create a imkey transport with a USBDevice
-   */
   static async open(device: any) {
     await device.open()
-    if (device.configuration === null) {
-      await device.selectConfiguration(configurationValue)
-    }
-    // await gracefullyResetDevice(device)
-    const iface = device.configurations[0].interfaces.find(({ alternates }) =>
-      alternates.some(a => a.interfaceClass === 255),
-    )
-    if (!iface) {
-      throw  new TransportStatusError(0xf002)
-      // throw new TransportInterfaceNotAvailable(
-      //   'No WebUSB interface found for your imkey device. Please upgrade firmware or contact techsupport.',
-      // )
-    }
-    const interfaceNumber = iface.interfaceNumber
-
     try {
-      await device.claimInterface(interfaceNumber)
-    } catch (e) {
-      // await device.close()
-      // @ts-ignore
-      throw  new TransportStatusError(0xf002)
-      // throw new TransportInterfaceNotAvailable(e.message)
+      if (device.configuration === null) await device.selectConfiguration(configurationValue)
+      const iface = device.configurations[0].interfaces.find(({ alternates }) =>
+        alternates.some(a => a.interfaceClass === 255),
+      )
+      if (!iface) throw new TransportStatusError(0xf002)
+      try {
+        await device.claimInterface(iface.interfaceNumber)
+      } catch {
+        throw new TransportStatusError(0xf002)
+      }
+      const transport = new TransportWebUSB(device, iface.interfaceNumber)
+      // Keep a single native listener for the lifetime of the shared transport.
+      ;(navigator as any).usb.addEventListener('disconnect', transport.onDisconnect)
+      return transport
+    } catch (error) {
+      await device.close().catch(() => undefined)
+      throw error
     }
-    const transport = new TransportWebUSB(device, interfaceNumber)
-    const onDisconnect = e => {
-      if (device === e.device) {
-        // @ts-ignore
-        navigator.usb.removeEventListener('disconnect', onDisconnect)
-        transport._emitDisconnect(new DisconnectedDevice())
+  }
+
+  private onDisconnect = (event: { device: unknown }) => {
+    if (event.device === this.device) this._emitDisconnect(new DisconnectedDevice())
+  }
+
+  private removeDisconnectListener() {
+    ;(navigator as any).usb.removeEventListener('disconnect', this.onDisconnect)
+  }
+
+  /** 0000 encodes a HID CANCEL frame. Idle devices report F001, busy ones F002. */
+  async cancelPendingRequest(): Promise<void> {
+    try {
+      await this.send(Buffer.alloc(2))
+    } catch (error) {
+      if (
+        !(error instanceof TransportStatusError) ||
+        !['f001', 'f002'].includes(error.statusCode)
+      ) {
+        throw error
       }
     }
-    // @ts-ignore
-    navigator.usb.addEventListener('disconnect', onDisconnect)
-    return transport
   }
 
   _disconnectEmitted = false
   _emitDisconnect = (e: Error) => {
     if (this._disconnectEmitted) return
     this._disconnectEmitted = true
+    this.removeDisconnectListener()
     this.emit('disconnect', e)
   }
 
@@ -161,9 +148,13 @@ export default class TransportWebUSB extends Transport {
    */
   async close(): Promise<void> {
     await this.exchangeBusyPromise
-    await this.device.releaseInterface(this.interfaceNumber)
-    await gracefullyResetDevice(this.device)
-    await this.device.close()
+    this.removeDisconnectListener()
+    try {
+      await this.device.releaseInterface(this.interfaceNumber)
+      await gracefullyResetDevice(this.device)
+    } finally {
+      await this.device.close()
+    }
   }
 
   /**
@@ -179,7 +170,6 @@ export default class TransportWebUSB extends Transport {
       // Write...
       const blocks = framing.makeBlocks(apdu)
       for (let i = 0; i < blocks.length; i++) {
-        console.log('apdu', '=> ' + blocks[i].toString('hex').toUpperCase())
         await this.device.transferOut(endpointNumberOut, blocks[i])
       }
 
@@ -191,7 +181,6 @@ export default class TransportWebUSB extends Transport {
         const buffer = Buffer.from(r.data.buffer)
         acc = framing.reduceResponse(acc, buffer)
       }
-      console.log('apdu', '<= ' + result.toString('hex').toUpperCase())
       return result
     }).catch(async e => {
       if (e && e.message && e.message.includes('disconnected')) {

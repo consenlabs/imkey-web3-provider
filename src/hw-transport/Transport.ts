@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer'
 // @ts-ignore
 import { $ReadOnly } from 'utility-types'
 import EventEmitter from 'events'
@@ -189,9 +190,7 @@ export default class Transport {
     const response = await this.exchange(data)
     const sw = response.readUInt16BE(response.length - 2)
     if (!statusList.some(s => s === sw)) {
-      let err = new TransportStatusError(sw)
-      console.error('imKey Transport Error: ', err)
-      throw err
+      throw new TransportStatusError(sw)
     }
 
     return response

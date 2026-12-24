@@ -19,8 +19,8 @@
     "type-check:watch": "npm run type-check -- --watch",
     "build": "npm run build:types && npm run build:js",
     "build:types": "tsc --emitDeclarationOnly",
-    "build:js": "babel src --out-dir dist --extensions \".ts,.tsx\" --source-maps inline",
-    "build:rollup": "rollup -c",
+    "build:js": "babel src --out-dir dist --extensions \".ts,.tsx,.js\" --source-maps inline",
+    "build:rollup": "tsc --target es2018 --outDir dist/esm --declarationDir dist && rollup -c",
     "bundle": "webpack",
     "start": "webpack-dev-server",
     "test": "env TS_NODE_COMPILER_OPTIONS='{\"module\": \"commonjs\" }' mocha",
@@ -60,6 +60,7 @@
     "@consenlabs-fe/prettier": "^0.1.2",
     "@imkey/web3-provider": "^1.1.0-alpha.2",
     "@rollup/plugin-commonjs": "^19.0.0",
+    "@rollup/plugin-inject": "^4.0.4",
     "@rollup/plugin-json": "^4.1.0",
     "@rollup/plugin-node-resolve": "^13.0.0",
     "@rollup/plugin-typescript": "^8.2.1",
@@ -75,11 +76,11 @@
     "eslint": "^7.5.0",
     "eslint-config-prettier": "^6.11.0",
     "eslint-loader": "^4.0.2",
-    "ethereumjs-abi": "^0.6.8",
     "html-webpack-plugin": "^4.3.0",
     "husky": ">=4",
     "lint-staged": ">=10",
     "mocha": "^9.0.2",
+    "node-libs-browser": "^2.2.1",
     "nyc": "^15.1.0",
     "prettier": "2.0.5",
     "rollup": "^2.53.0",
@@ -107,10 +108,15 @@
     "async-mutex": "^0.3.2",
     "axios": "^0.21.4",
     "bignumber.js": "^9.0.1",
+    "bn.js": "^4.11.9",
+    "buffer": "^5.7.1",
     "eth-rpc-errors": "^4.0.3",
+    "ethereumjs-abi": "^0.6.8",
     "ethereumjs-util": "^5.1.1",
     "ethers": "^5.6.8",
     "event-emitter-es6": "^1.1.5",
+    "eventemitter3": "^4.0.0",
+    "events": "^3.0.0",
     "rlp": "^2.2.6",
     "secp256k1": "^4.0.2",
     "underscore": "^1.13.1",
@@ -120,5 +126,36 @@
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "browser": {
+        "import": "./dist/imkey-web3-provider.esm.js",
+        "require": "./dist/imkey-web3-provider.umd.js"
+      },
+      "import": "./dist/imkey-web3-provider.mjs",
+      "require": "./dist/imkey-web3-provider.cjs.js",
+      "default": "./dist/imkey-web3-provider.cjs.js"
+    },
+    "./tron": {
+      "types": "./dist/tron.d.ts",
+      "browser": {
+        "import": "./dist/tron.esm.js",
+        "require": "./dist/tron.umd.js"
+      },
+      "import": "./dist/tron.mjs",
+      "require": "./dist/tron.cjs.js",
+      "default": "./dist/tron.cjs.js"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "tron": [
+        "dist/tron.d.ts"
+      ]
+    }
   }
 }

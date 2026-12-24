@@ -85,16 +85,8 @@ describe('function hexToNumber ', () => {
     expect(result).to.equal(1118481);
     result = hexToNumber("0x1");
     expect(result).to.equal(1);
-    try {
-      result = hexToNumber("111111");
-    }catch (e){
-      expect(e.message.toString()).to.equal("Given value \"111111\" is not a valid hex string.");
-    }
-    try {
-      result = hexToNumber("");
-    }catch (e){
-      expect(e.message.toString()).to.equal("Given value \"\" is not a valid hex string.");
-    }
+    expect(() => hexToNumber("111111")).to.throw("Given value \"111111\" is not a valid hex string.");
+    expect(() => hexToNumber("")).to.throw("Given value \"\" is not a valid hex string.");
 
   });
 });
@@ -106,11 +98,7 @@ describe('function stringToNumber ', () => {
     expect(result).to.equal(1);
     result = stringToNumber("111111");
     expect(result).to.equal(111111);
-    try {
-      result = stringToNumber("");
-    }catch (e){
-      expect(e.message.toString()).to.equal("Given value \"\" is not a string.");
-    }
+    expect(() => stringToNumber("")).to.throw("Given value \"\" is not a string.");
   });
 });
 describe('function hexToNumberString ', () => {
@@ -119,37 +107,17 @@ describe('function hexToNumberString ', () => {
     expect(result).to.equal("0x111111");
     result = hexToNumberString("0x1");
     expect(result).to.equal("0x1");
-    try {
-      result = hexToNumberString("111111");
-    }catch (e){
-      expect(e.message.toString()).to.equal("Given value \"111111\" is not a valid hex string.");
-    }
-    try {
-      result = hexToNumberString("");
-    }catch (e){
-      expect(e.message.toString()).to.equal("Given value \"\" is not a valid hex string.");
-    }
+    expect(() => hexToNumberString("111111")).to.throw("Given value \"111111\" is not a valid hex string.");
+    expect(() => hexToNumberString("")).to.throw("Given value \"\" is not a valid hex string.");
   });
 });
 describe('function toChecksumAddress ', () => {
   it('should return hex string', () => {
     let result = toChecksumAddress("0x6031564e7b2F5cc33737807b2E58DaFF870B590b");
     expect(result).to.equal("0x6031564e7b2F5cc33737807b2E58DaFF870B590b");
-    try {
-    result = toChecksumAddress("0x6031564e7b2F5cc33737807b2E58DaFF870B590C");
-    }catch (e){
-      expect(e.message.toString()).to.equal("bad address checksum (argument=\"address\", value=\"0x6031564e7b2F5cc33737807b2E58DaFF870B590C\", code=INVALID_ARGUMENT, version=address/5.4.0)");
-    }
-    try {
-      result = toChecksumAddress("0x111111");
-    }catch (e){
-      expect(e.message.toString()).to.equal("invalid address (argument=\"address\", value=\"0x111111\", code=INVALID_ARGUMENT, version=address/5.4.0)");
-    }
-    try {
-      result = toChecksumAddress("");
-    }catch (e){
-      expect(e.message.toString()).to.equal("invalid address (argument=\"address\", value=\"\", code=INVALID_ARGUMENT, version=address/5.4.0)");
-    }
+    expect(() => toChecksumAddress("0x6031564e7b2F5cc33737807b2E58DaFF870B590C")).to.throw("bad address checksum (argument=\"address\", value=\"0x6031564e7b2F5cc33737807b2E58DaFF870B590C\", code=INVALID_ARGUMENT");
+    expect(() => toChecksumAddress("0x111111")).to.throw("invalid address (argument=\"address\", value=\"0x111111\", code=INVALID_ARGUMENT");
+    expect(() => toChecksumAddress("")).to.throw("invalid address (argument=\"address\", value=\"\", code=INVALID_ARGUMENT");
   });
 });
 

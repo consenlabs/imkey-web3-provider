@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer'
 /**
  * https://github.com/ethereum/EIPs/blob/master/EIPS/eip-712.md
  * https://github.com/MetaMask/eth-sig-util/blob/1e34c5883666bc80eba90c19f63907e4d4a846ec/index.ts

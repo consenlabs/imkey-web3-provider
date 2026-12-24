@@ -1,60 +1,61 @@
-import typescript from 'rollup-plugin-typescript2'
+import builtins from 'node-libs-browser'
 import resolve from '@rollup/plugin-node-resolve'
 import commonjs from '@rollup/plugin-commonjs'
-import pkg from './package.json'
+import inject from '@rollup/plugin-inject'
 import json from '@rollup/plugin-json'
+import pkg from './package.json'
 
-// export default {
-//   input: 'src/index.ts',
-//   output: {
-//     dir: 'output',
-//     format: 'cjs'
-//   },
-//   plugins: [typescript()]
-// };
+// Browser-only shims for the existing Web3 HTTP and Ethereum dependencies.
+// brorand uses self.crypto in browsers. Its Node-only fallback must not pull
+// crypto-browserify and its full dependency tree into the standalone Tron SDK.
+const browserBuiltins = {
+  name: 'browser-builtins',
+  // commonjs v19 hoists circular requires in readable-stream. Start at
+  // Duplex so both parent constructors exist when keccak initializes it.
+  transform(code, id) {
+    if (id.endsWith('/readable-stream/readable-browser.js')) {
+      return "require('./lib/_stream_duplex.js');\n" + code
+    }
+  },
+  resolveId(id, importer) {
+    if (id === 'crypto' && importer?.includes('/brorand/')) return '\0webcrypto'
+    if (id !== 'buffer' && Object.prototype.hasOwnProperty.call(builtins, id)) return builtins[id]
+  },
+  load(id) {
+    if (id === '\0webcrypto') return 'export default globalThis.crypto'
+  },
+}
 
-const external = (id) =>
-  /^react|react-dom|underscore-umd|underscore|next\/link/.test(id)
+function builds(input, name, entry) {
+  const files = pkg.exports[entry]
+  return [
+    {
+      input,
+      external: Object.keys(pkg.dependencies),
+      plugins: [resolve()],
+      output: [
+        { file: files.require, format: 'cjs', exports: 'named' },
+        { file: files.import, format: 'es' },
+      ],
+    },
+    {
+      input,
+      plugins: [
+        browserBuiltins,
+        resolve({ browser: true, preferBuiltins: false }),
+        commonjs(),
+        inject({ process: builtins.process, Buffer: ['buffer', 'Buffer'] }),
+        json(),
+      ],
+      output: [
+        { file: files.browser.import, format: 'es' },
+        { name, file: files.browser.require, format: 'umd', exports: 'named' },
+      ],
+    },
+  ]
+}
 
 export default [
-  // browser-friendly UMD build
-  {
-    input: 'src/index.ts',
-    output: {
-      name: 'imkey-web3-provider',
-      file: pkg.browser,
-      format: 'umd',
-    },
-    plugins: [
-      json(),
-      // resolve(), // so Rollup can find `ms`
-      commonjs(), // so Rollup can csonvert `ms` to an ES module
-      typescript(),
-    ],
-  },
-
-  // CommonJS (for Node) and ES module (for bundlers) build.
-  // (We could have three entries in the configuration array
-  // instead of two, but it's quicker to generate multiple
-  // builds from a single configuration where possible, using
-  // an array for the `output` option, where we can specify
-  // `file` and `format` for each target)
-  {
-    input: 'src/index.ts',
-    plugins: [
-      typescript({ declaration: true, outDir: 'dist' }),
-      commonjs(), // so Rollup can convert `ms` to an ES module
-      json(),
-    ],
-    output: [{ file: pkg.main, format: 'cjs' }],
-  },
-  {
-    input: 'src/index.ts',
-    plugins: [
-      typescript({ declaration: true, outDir: 'dist' }),
-      commonjs({ esmExternals: external }), // so Rollup can convert `ms` to an ES module
-      json(),
-    ],
-    output: [{ file: pkg.module, format: 'es' }],
-  },
+  ...builds('dist/esm/index.js', 'imkey-web3-provider', '.'),
+  ...builds('dist/esm/tron.js', 'imkey-tron', './tron'),
 ]

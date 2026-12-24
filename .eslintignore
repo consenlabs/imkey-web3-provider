@@ -2,3 +2,5 @@ webpack.config.js
 .eslintrc.js
 dist
 eip712.ts
+
+demo/

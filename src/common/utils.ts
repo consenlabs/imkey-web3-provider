@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer'
 import { ethers } from 'ethers'
 import { isNull, isUndefined, isString, isNumber } from 'underscore'
 import BN from 'bn.js'

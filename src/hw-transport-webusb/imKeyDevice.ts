@@ -58,7 +58,7 @@ export async function getFirstImKeyDevice(): Promise<any> {
 
 export const isSupported = (): Promise<boolean> =>
   Promise.resolve(
-    !!navigator && // @ts-ignore
+    typeof navigator !== 'undefined' && // @ts-ignore
     !!navigator.usb && // @ts-ignore
       typeof navigator.usb.getDevices === 'function',
   )

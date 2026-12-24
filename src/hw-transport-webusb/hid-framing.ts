@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer'
 import { TransportError, TransportStatusError } from "../errors";
 export type ResponseAcc =
   | {
@@ -73,7 +74,6 @@ const createHIDframing = (channel: number, packetSize: number) => {
 
     reduceResponse(acc: ResponseAcc, chunk: Buffer): ResponseAcc {
       let { data, dataLength, sequence } = acc || initialAcc
-      console.log('apdu', '<= ' + chunk.toString('hex').toUpperCase())
       if (chunk.readUInt8(4) === COMMAND_TYPE_KEEPALIVE) {
         return
       }
@@ -102,7 +102,6 @@ const createHIDframing = (channel: number, packetSize: number) => {
         }
         if(chunk.readUInt8(7) === ERR_OTHER){
           // throw new TransportStatusError(0xf001)
-          console.log('apdu1', '<= ' + chunk.toString('hex').toUpperCase())
           return
           // throw new TransportError('ERR_OTHER', 'ERR_OTHER')
         }
