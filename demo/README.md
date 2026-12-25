@@ -1,6 +1,6 @@
 # imKey Connect Studio
 
-独立的 ETH + Tron WebUSB 演示站。默认使用 **Interactive Simulator / Manual Confirm**，加载页面、连接、签名和验签均无需 RPC。Pay Protocol 是演示订单，不连接商户后台，不处理真实订单。
+独立的 ETH + Tron WebUSB 演示站。默认选中 **Real WebUSB**。没有设备时可切换到 **Interactive Simulator**，模拟器默认使用 **Manual Confirm**。加载页面、连接、签名和验签均无需 RPC。Pay Protocol 是演示订单，不连接商户后台，不处理真实订单。
 
 ## 本地联调
 
@@ -19,7 +19,7 @@ npm run dev
 
 ## 现场演示
 
-1. 在收银台点击“连接 imKey”，看状态条里的两链地址和 Tron Applet。修改订单金额、地址或币种，核对右侧预览。USDT 可跨网络保留输入，切换原生币使用示例金额，不计算汇率。
+1. 先切换到 **Interactive Simulator**，再在收银台点击“连接 imKey”，看状态条里的两链地址和 Tron Applet。修改订单金额、地址或币种，核对右侧预览。USDT 可跨网络保留输入，切换原生币使用示例金额，不计算汇率。
 2. 点击“确认并签名”。模拟器从设备收到的 APDU 解析屏显，按 C、Cancel 或 Esc 可触发 6940，再试时按 OK。查看恢复地址及签名载荷。切到 Tron 再签一次，展开“实时日志”检查只有一个 connected 事件。
 3. 点击黄色“仅演示用测试密钥”打开设置。Auto Approve 可自动确认。切换到 Legacy Applet 或 Applet Not Installed 会断开当前会话，再次连接可复现升级或安装提示，Ethereum 可单独使用。切回 Normal 后重新连接。
 4. 在 Ethereum 和 Tron 标签页验证具体接口。Tron 的“断开 Tron”只结束该链会话，顶部“断开连接”释放共享 USB。应用新 BIP44 路径会复用设备管理器并重建验证台，Ethereum 网络配置恢复默认。“快速集成”里的代码按分支 SDK API 编写，示例需要宿主项目安装对应 SDK、ethers v5 或 TronWeb v6。
@@ -28,7 +28,7 @@ npm run dev
 
 ## 真机与网络
 
-- 用 Chrome 或 Edge 在 HTTPS 或 localhost 打开，确认站点允许 WebUSB。普通 HTTP 局域网域名无法可靠使用 WebUSB 或剪贴板。通过数据线连接并解锁 imKey，退出其他占用设备的程序，切换到 Real WebUSB 后点击连接并在浏览器授权。按硬件屏幕核对，Tron 应用需 v1.0.51 或更高。网页的真机弹窗仅作引导，操作在设备上完成。
+- 用 Chrome 或 Edge 在 HTTPS 或 localhost 打开，确认站点允许 WebUSB。普通 HTTP 局域网域名无法可靠使用 WebUSB 或剪贴板。通过数据线连接并解锁 imKey，退出其他占用设备的程序，确认已选中 Real WebUSB，点击“连接 imKey”并在浏览器授权。按硬件屏幕核对，Tron 应用需 v1.0.51 或更高。网页的真机弹窗仅作引导，操作在设备上完成。
 - 请用专用测试账户。收银台固定为主网参数，Tron 离线样本使用已过期区块引用，Ethereum 离线签名仍可能被第三方广播。**不要分享真实账户的已签名交易**。本地验签只说明签名恢复地址匹配，不表示已付款或已上链。
 - 模拟器禁用两链主网广播。日志保留最新 300 条，真机 APDU 仅记录头和状态，模拟器日志可能包括完整消息、地址和签名。复制前请检查，演示结束后清空日志并断开。
 

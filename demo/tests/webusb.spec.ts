@@ -59,7 +59,14 @@ test('slow WebUSB account reads stay silent, signing prompts until responsive', 
   await page.clock.install({ time: start })
   await page.clock.pauseAt(new Date(start.getTime() + 1000))
   await page.goto('./')
-  await page.getByRole('button', { name: 'Real WebUSB' }).click()
+  await expect(page.getByRole('button', { name: 'Real WebUSB' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByRole('button', { name: 'Interactive Simulator' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
   await page.getByRole('button', { name: 'Tron', exact: true }).click()
   await page.getByRole('button', { name: /实时日志/ }).click()
   const dialog = page.locator('dialog')

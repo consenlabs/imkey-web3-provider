@@ -129,7 +129,7 @@ export function useStudio() {
     return { config, connector, options, checkoutProvider, detach }
   }
   const [session, setSession] = useState(() =>
-    create({ simulated: true, scenario: 'normal', path: DEFAULT_TRON_PATH }),
+    create({ simulated: false, scenario: 'normal', path: DEFAULT_TRON_PATH }),
   )
   const { config, connector, checkoutProvider } = session
   useEffect(() => () => session.detach(), [session])

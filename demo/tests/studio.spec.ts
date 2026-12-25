@@ -4,6 +4,16 @@ import { test, expect, type Page } from '@playwright/test'
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' })
 const click = async (page: Page, name: string | RegExp) => button(page, name).click()
+const expectRealWebUSB = async (page: Page) => {
+  await expect(button(page, 'Real WebUSB')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Interactive Simulator')).toHaveAttribute('aria-pressed', 'false')
+  await expect(button(page, '模拟器设置')).toHaveCount(0)
+}
+const selectSimulator = async (page: Page) => {
+  await click(page, 'Interactive Simulator')
+  await expect(button(page, 'Interactive Simulator')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Real WebUSB')).toHaveAttribute('aria-pressed', 'false')
+}
 const connect = async (page: Page) => {
   await button(page, '连接 imKey').first().click()
   await expect(page.locator('.accounts')).toContainText('v1.0.51')
@@ -25,11 +35,14 @@ test.beforeEach(async ({ page }) => {
   })
   await page.goto('./')
   await expect(page.getByText('Pay Protocol', { exact: true })).toBeVisible()
+  await expectRealWebUSB(page)
 })
 test.afterEach(() => expect(errors).toEqual([]))
 
 test('checkout and guide', async ({ page }, testInfo) => {
+  await layout(page)
   await page.screenshot({ path: testInfo.outputPath('desktop.png'), fullPage: true })
+  await selectSimulator(page)
   await connect(page)
   await click(page, '确认并签名')
   await expect(page.getByRole('dialog')).toContainText('99.0 USDT')
@@ -54,10 +67,12 @@ test('checkout and guide', async ({ page }, testInfo) => {
   await click(page, '快速集成')
   await expect(page.locator('pre code')).toHaveCount(3)
   await click(page, 'Real WebUSB')
+  await expectRealWebUSB(page)
   await expect(page.getByText('未连接', { exact: true })).toBeVisible()
   await expect(page.locator('.accounts')).not.toContainText('v1.0.51')
 })
 test('applet guidance and auto approval in both labs', async ({ page }, testInfo) => {
+  await selectSimulator(page)
   await click(page, '模拟器设置')
   const applet = page.getByLabel(/Tron 应用场景/)
   for (const scenario of ['legacy', 'missing']) {
@@ -102,6 +117,7 @@ test('Tron applies a path offline and reuses the shared connection when switchin
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 })
+  await selectSimulator(page)
   await click(page, 'Tron')
   const path = page.getByLabel('BIP44 路径')
   const apply = button(page, '应用路径')
@@ -143,6 +159,8 @@ test('Tron applies a path offline and reuses the shared connection when switchin
 test('mobile', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await layout(page)
+  await selectSimulator(page)
+  await layout(page)
   await connect(page)
   await page.screenshot({ path: testInfo.outputPath('mobile.png'), animations: 'disabled' })
   expect(await page.locator('nav').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
@@ -153,6 +171,7 @@ test('mobile', async ({ page }, testInfo) => {
 })
 
 test('explicit ETH broadcast with intercepted Sepolia RPC', async ({ page }) => {
+  await selectSimulator(page)
   const methods: string[] = []
   await page.route('**/test-rpc', (route) => {
     const { id, method } = route.request().postDataJSON()
@@ -184,10 +203,14 @@ test('explicit ETH broadcast with intercepted Sepolia RPC', async ({ page }) => 
 test('WebUSB unavailable, simulator recovery and native currencies', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'usb', { value: undefined }))
   await page.reload()
-  await click(page, 'Real WebUSB')
+  await expectRealWebUSB(page)
+  const warning = page.getByText(/WebUSB 不可用。请在 HTTPS 或 localhost/)
+  await expect(warning).toBeVisible()
   await button(page, '连接 imKey').first().click()
   await expect(page.getByRole('alert')).toContainText('WEBUSB_NOT_SUPPORTED')
-  await click(page, 'Interactive Simulator')
+  await selectSimulator(page)
+  await expect(warning).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await connect(page)
   await page.getByLabel('支付币种').selectOption('ETH')
   for (const payment of ['0.03 ETH', '300 TRX']) {
@@ -203,6 +226,7 @@ test('mobile Sepolia proxy reads balances, syncs fees and submits a custom ERC-2
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 })
+  await selectSimulator(page)
   const methods: string[] = []
   const contract = '0x' + '11'.repeat(20)
   let raw = ''
@@ -292,6 +316,7 @@ test('mobile Sepolia proxy reads balances, syncs fees and submits a custom ERC-2
 
 test('mobile Nile proxy checks TRX activation and TRC-20 balances on demand', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
+  await selectSimulator(page)
   const requests: string[] = []
   let active = false
   await page.route('**/rpc/tron-nile/wallet/*', (route) => {
