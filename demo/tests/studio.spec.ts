@@ -82,7 +82,9 @@ test('applet guidance and auto approval in both labs', async ({ page }, testInfo
     await expect(result).toBeVisible()
   }
   await click(page, 'Tron')
-  await click(page, '连接 Tron')
+  await expect(button(page, '断开连接')).toBeVisible()
+  await click(page, '读取 Tron 账户')
+  await expect(button(page, '读取 Tron 账户')).toHaveCount(0)
   await click(page, /设备屏幕核对地址/)
   await expect(page.getByText(/已在设备显示/)).toBeVisible()
   await click(page, /离线生成测试未签名交易/)
@@ -92,12 +94,52 @@ test('applet guidance and auto approval in both labs', async ({ page }, testInfo
   await page.getByLabel(/消息格式/).selectOption('TIP-712')
   await click(page, /签名消息 · signMessage/)
   await expect(result).toBeVisible()
-  await page.locator('#tron-path').fill("m/44'/195'/0'/0/1")
-  await click(page, '应用路径并连接')
-  await expect(page.getByText('非压缩公钥', { exact: true })).toBeVisible()
   await click(page, '断开连接')
   await expect(page.getByText('未连接', { exact: true })).toBeVisible()
 })
+
+test('Tron applies a path offline and reuses the shared connection when switching paths', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await click(page, 'Tron')
+  const path = page.getByLabel('BIP44 路径')
+  const apply = button(page, '应用路径')
+  const controls = button(page, /^(连接 Tron|断开 Tron|读取 Tron 账户|应用路径)$/)
+  const customPath = "m/44'/195'/0'/0/1"
+  const originalPath = await path.inputValue()
+  await expect(controls).toHaveCount(0)
+  await expect(page.getByText(/顶部「连接 imKey」/).first()).toBeVisible()
+  await path.fill('')
+  await expect(apply).toBeDisabled()
+  await path.fill(customPath)
+  await layout(page)
+  await apply.click()
+  await expect(controls).toHaveCount(0)
+  await expect(path).toHaveValue(customPath)
+  await expect(button(page, '连接 imKey')).toBeEnabled()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  await connect(page)
+  await expect(controls).toHaveCount(0)
+  const account = page.locator('.accounts').getByTitle(/^T.{33}$/)
+  const firstAddress = await account.getAttribute('title')
+  await path.fill(originalPath)
+  await apply.click()
+  await expect(controls).toHaveCount(0)
+  await expect(account).toBeVisible()
+  await expect(account).not.toHaveAttribute('title', firstAddress!)
+  await expect(button(page, '断开连接')).toBeEnabled()
+  await layout(page)
+
+  await click(page, /实时日志/)
+  await expect(page.getByText('connected', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('disconnected', { exact: true })).toHaveCount(0)
+  for (const value of [customPath, originalPath]) {
+    await expect(page.getByText(Buffer.from(value).toString('hex'))).toHaveCount(1)
+  }
+})
+
 test('mobile', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await layout(page)

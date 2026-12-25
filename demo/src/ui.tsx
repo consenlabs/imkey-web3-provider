@@ -9,7 +9,12 @@ export interface StudioProps {
   setPath: (path: string) => Promise<void>
   busy: boolean
   simulated: boolean
-  run: (method: string, work: () => Promise<unknown>, summary?: string) => Promise<void>
+  run: (
+    method: string,
+    work: () => Promise<unknown>,
+    summary?: string,
+    options?: { confirmOnDevice?: boolean },
+  ) => Promise<void>
 }
 
 export function Copy({ value }: { value: string }) {

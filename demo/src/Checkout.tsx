@@ -71,6 +71,7 @@ export default function Checkout({ studio }: { studio: ReturnType<typeof useStud
         setSigned(result)
       },
       amount + ' ' + asset + ' → ' + to,
+      { confirmOnDevice: true },
     )
   }
   function select(network: Chain, isNative: boolean) {

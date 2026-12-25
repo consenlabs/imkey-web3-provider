@@ -167,6 +167,7 @@ function Message({ connector, ready, run }: Props) {
         )
       },
       mode + ' · ' + JSON.stringify(options) + ' · recoverTronMessageAddress + verifyTronMessage',
+      { confirmOnDevice: true },
     )
   }
 
@@ -311,6 +312,7 @@ function Transaction({
         setResult(await signTron(connector.tron, draft.tx, override))
       },
       scene + ' · ' + draft.tx.txID + ' · recoverTronTransactionAddress',
+      { confirmOnDevice: true },
     )
   }
 
@@ -495,24 +497,23 @@ function Transaction({
           </div>
         </>
       )}
-      {!ready ? (
-        <p className="notice">请先连接 Tron 账户并确认路径。</p>
-      ) : problem ? (
-        <p className="warning">{problem}</p>
-      ) : preview ? (
-        <div className="grid gap-1 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <h3 className="mb-1 text-sm font-semibold">
-            设备预览 · {override ? 'preview' : 'parseTronTx'}
-          </h3>
-          <Value label="Payment" value={preview.payment} />
-          <Value label="To" value={preview.receiver} />
-          {preview.fee && <Value label="Fee" value={preview.fee} />}
-        </div>
-      ) : (
-        <p className="warning">
-          通用授权确认 · Authorize Signature。设备无法解析此交易，请核实原始字节后再签名。
-        </p>
-      )}
+      {ready &&
+        (problem ? (
+          <p className="warning">{problem}</p>
+        ) : preview ? (
+          <div className="grid gap-1 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <h3 className="mb-1 text-sm font-semibold">
+              设备预览 · {override ? 'preview' : 'parseTronTx'}
+            </h3>
+            <Value label="Payment" value={preview.payment} />
+            <Value label="To" value={preview.receiver} />
+            {preview.fee && <Value label="Fee" value={preview.fee} />}
+          </div>
+        ) : (
+          <p className="warning">
+            通用授权确认 · Authorize Signature。设备无法解析此交易，请核实原始字节后再签名。
+          </p>
+        ))}
       {draft && (
         <details>
           <summary className="cursor-pointer text-sm font-medium">
@@ -571,7 +572,9 @@ export default function Tron({ connector, path, setPath, busy, run, simulated }:
   const [verified, setVerified] = useState('')
   const [page, setPage] = useState('交易签名')
   const adapter = connector.tron
-  const ready = adapter.connected && requested === path
+  const online = !!connector.deviceManager.transport
+  const pathChanged = requested !== path
+  const ready = adapter.connected && !pathChanged
   let hostError = ''
   try {
     tronHost(endpoint)
@@ -646,32 +649,31 @@ export default function Tron({ connector, path, setPath, busy, run, simulated }:
             onChange={(e) => setRequested(e.target.value.trim())}
           />
         </div>
-        <div className="actions">
-          <button
-            className="btn btn-primary"
-            disabled={ready || !requested}
-            onClick={() =>
-              requested !== path
-                ? setPath(requested)
-                : run('tron.connect', () => adapter.connect(), path)
-            }
-          >
-            {requested !== path ? '应用路径并连接' : '连接 Tron'}
-          </button>
+        {pathChanged ? (
+          <>
+            <p className="hint">
+              {online
+                ? '应用后将从当前设备读取新地址。'
+                : '应用后，下次连接 imKey 时将使用此路径。'}
+            </p>
+            <button
+              className="btn btn-primary"
+              disabled={!requested}
+              onClick={() => setPath(requested)}
+            >
+              应用路径
+            </button>
+          </>
+        ) : !online ? (
+          <p className="notice">请先点击顶部「连接 imKey」</p>
+        ) : !adapter.connected && !busy ? (
           <button
             className="btn"
-            disabled={!adapter.connected}
-            onClick={() =>
-              run('tron.disconnect', async () => {
-                await adapter.disconnect()
-                setVerified('')
-              })
-            }
+            onClick={() => run('tron.connect', () => adapter.connect(), path)}
           >
-            断开 Tron
+            读取 Tron 账户
           </button>
-        </div>
-        {requested !== path && <p className="warning">路径尚未应用，当前账户不会随输入变化。</p>}
+        ) : null}
         {adapter.address && (
           <>
             <Value label="Base58" value={adapter.address} />
@@ -696,6 +698,7 @@ export default function Tron({ connector, path, setPath, busy, run, simulated }:
                     setVerified(await adapter.verifyAddressOnDevice())
                   },
                   'INS 0x83',
+                  { confirmOnDevice: true },
                 )
               }
             >
@@ -728,14 +731,13 @@ export default function Tron({ connector, path, setPath, busy, run, simulated }:
             </button>
           ))}
         </div>
-        {!ready && page === '消息签名' && <p className="notice">请先连接 Tron 账户并确认路径。</p>}
         {page === '交易签名' ? (
           <Transaction
-            key={network + host + adapter.address + path}
+            key={network + host}
             {...{ connector, ready, run, network, host, apiKey, simulated }}
           />
         ) : (
-          <Message key={adapter.address + path} {...{ connector, ready, run }} />
+          <Message {...{ connector, ready, run }} />
         )}
       </section>
     </fieldset>

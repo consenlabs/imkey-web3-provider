@@ -4,6 +4,7 @@ import {
   DEFAULT_TRON_PATH,
   ImKeyProvider,
   type ImKeyDeviceEvent,
+  type Transport,
   type TronPreview,
 } from '@imkey/web3-provider'
 import { MockImKeyTransport, type MockOptions } from './mock'
@@ -42,6 +43,7 @@ export const scenarios = {
   missing: 'Applet Not Installed · 6A82',
 }
 type Config = { simulated: boolean; scenario: keyof typeof scenarios; path: string }
+const tracedTransports = new WeakSet<Transport>()
 
 export function useStudio() {
   const [logs, setLogs] = useState<LogItem[]>([])
@@ -52,6 +54,7 @@ export function useStudio() {
   const [revision, reset] = useState(0)
   const [manual, setManual] = useState(true)
   const active = useRef(false)
+  const expectConfirmRef = useRef(false)
   const deviceError = useRef('')
   const confirm: MockOptions['confirm'] = (details) =>
     new Promise((answer) => setScreen({ details, answer }))
@@ -86,8 +89,9 @@ export function useStudio() {
       if (type === 'connected' && !config.simulated) {
         // Only trace the command header and status on physical devices.
         const transport = connector.deviceManager.transport!
-        // Prompt on a slow exchange without changing the APDU deadline.
-        transport.setExchangeUnresponsiveTimeout(1000)
+        if (tracedTransports.has(transport)) return
+        tracedTransports.add(transport)
+        transport.setExchangeUnresponsiveTimeout(1500)
         const exchange = transport.exchange.bind(transport)
         transport.exchange = async (command) => {
           const header = command.slice(0, 5).toString('hex')
@@ -101,7 +105,8 @@ export function useStudio() {
           }
         }
       }
-      if (type === 'unresponsive') setScreen((current) => current ?? {})
+      // Slow public key reads also emit unresponsive, but need no button press.
+      if (type === 'unresponsive' && expectConfirmRef.current) setScreen((current) => current ?? {})
       if (type === 'responsive' || type === 'error' || type === 'disconnected') setScreen(undefined)
       if (error) deviceError.current = describe(error)
       if (type === 'disconnected') {
@@ -128,9 +133,10 @@ export function useStudio() {
   )
   const { config, connector, checkoutProvider } = session
   useEffect(() => () => session.detach(), [session])
-  const run: StudioProps['run'] = async (method, work, summary) => {
+  const run: StudioProps['run'] = async (method, work, summary, options) => {
     if (active.current) return
     active.current = true
+    expectConfirmRef.current = options?.confirmOnDevice === true
     deviceError.current = ''
     setBusy(true)
     setError('')
@@ -145,6 +151,7 @@ export function useStudio() {
       log('error', method + ' · ' + duration() + ' · ' + detail)
       setError(detail)
     } finally {
+      expectConfirmRef.current = false
       active.current = false
       setBusy(false)
       setScreen(undefined)
@@ -168,16 +175,16 @@ export function useStudio() {
     )
   }
   function change(patch: Partial<Config>) {
+    const pathOnly = patch.path !== undefined
     return run(
-      patch.path !== undefined ? 'tron.connect' : 'session',
+      pathOnly && connector.deviceManager.transport ? 'tron.connect' : 'session',
       async () => {
-        const pathOnly = patch.path !== undefined
         if (pathOnly) await connector.tron.disconnect()
         else await connector.disconnect()
         session.detach()
         const next = create({ ...config, ...patch }, pathOnly ? session : undefined)
         setSession(next)
-        if (pathOnly) await next.connector.tron.connect()
+        if (pathOnly && next.connector.deviceManager.transport) await next.connector.tron.connect()
       },
       JSON.stringify(patch),
     )

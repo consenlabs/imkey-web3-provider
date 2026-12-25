@@ -338,6 +338,7 @@ function Transaction({
         setSigned(await signEth(eth, buildEthTransfer(params)))
       },
       summary,
+      { confirmOnDevice: true },
     )
   }
 
@@ -361,6 +362,7 @@ function Transaction({
         setHash(await eth.request({ method: 'eth_sendTransaction', params: [tx] }))
       },
       summary,
+      { confirmOnDevice: true },
     )
   }
 
@@ -559,6 +561,7 @@ function Message({
         setSigned(await signEthMessage(eth, ethAddress, typed ? 'EIP-712' : mode, content))
       },
       (typed ? 'EIP-712' : mode) + ' · ' + content.length + ' chars',
+      { confirmOnDevice: true },
     )
   }
 
